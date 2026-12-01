@@ -252,6 +252,7 @@ function renderSheet(s) {
   const item = s.id ? allItems().find((i) => i.id === s.id) : null;
   if (s.name === 'menu') return menuSheet();
   if (s.name === 'edit' && (!s.id || item)) return editSheet(item, s.pre);
+  if (s.name === 'bulk') return bulkSheet();
   if (s.name === 'cats') return catsSheet();
   if (s.name === 'cat' && cats().some((c) => c.id === s.id)) return catSheet(s.id);
   if (s.name === 'item' && item) return itemSheet(item);
@@ -365,7 +366,97 @@ function editSheet(item, pre) {
     }
     save(); render(); closeSheet(() => toast(isNew ? '등록했어요' : '저장했어요'));
   };
-  showSheet(isNew ? '웹사이트 등록' : '고치기', form);
+  showSheet(isNew ? '웹사이트 등록' : '고치기', isNew && btn('📋 여러 개 한 번에 등록', () => openSheet('bulk')), form);
+}
+
+/* ───────── 한 번에 등록 ─────────
+ * 한 줄에 하나씩 "이름, 주소". "[분류 이름]" 줄 아래는 그 분류로, 이름 앞 이모지는 아이콘으로. */
+const EMOJI_HEAD = /^(\p{Extended_Pictographic}(?:\uFE0F|\p{Emoji_Modifier}|\u200D\p{Extended_Pictographic})*)\s*/u;
+const SEPS = /^[\s,|:=>→–—-]+|[\s,|:=>→–—-]+$/g;           // 이름과 주소 사이의 구분 기호
+function parseLines(text) {
+  const rows = [];
+  let group = '';
+  for (const raw of text.split(/\r?\n/)) {
+    const line = raw.trim().replace(/^(?:[-*•]|\d{1,2}[.)])\s+/, '');
+    if (!line) continue;
+    const head = line.match(/^\[([^[\]]+)\]$/);
+    if (head) { group = head[1].trim(); continue; }
+    let name = '', url = '';
+    const found = line.match(/https?:\/\/\S+/i);
+    if (found) {
+      const after = line.slice(found.index + found[0].length);
+      if (!/https?:\/\//i.test(after)) {                      // 한 줄에 주소 두 개는 받지 않아요
+        url = safeUrl(found[0].replace(/[,;|]+$/, ''));
+        name = line.slice(0, found.index).replace(SEPS, '') || after;
+      }
+    } else {                                                  // https:// 없이 적은 주소 (예: naver.com)
+      const m = line.match(/^(.*?)[\s,|]*([^\s,|]+)$/);
+      if (m && /^[^/:]+\.[a-z]{2,}(?:[/?#]|$)/i.test(m[2])) { url = safeUrl(m[2]); name = m[1]; }
+    }
+    name = name.replace(SEPS, '');
+    let emoji = '';
+    const e = name.match(EMOJI_HEAD);
+    if (e && e[1].length <= 8) { emoji = e[1]; name = name.slice(e[0].length); }
+    rows.push({ line: raw.trim(), group, name: name.trim().slice(0, 40), url, emoji });
+  }
+  return rows;
+}
+
+function bulkSheet() {
+  const startCat = catOf(cat) && cat !== NEW_CAT ? cat : FALLBACK;
+  const text = el('textarea', { rows: 8, spellcheck: false, autocapitalize: 'off', autocomplete: 'off',
+    placeholder: '예산 관리, https://script.google.com/macros/s/…/exec\n[투자]\n시세 보기, https://…' });
+  const sel = el('select', {}, ...cats().map((c) => el('option', { value: c.id, textContent: c.name, selected: c.id === startCat })),
+    el('option', { value: NEW_OPTION, textContent: '＋ 새 분류 만들기' }));
+  const catName = input('', { maxLength: 20, placeholder: '예: 쇼핑, 공부' });
+  const catRow = label('새 분류 이름', catName); catRow.hidden = true;
+  sel.onchange = () => { catRow.hidden = sel.value !== NEW_OPTION; if (!catRow.hidden) catName.focus(); };
+  const err = el('p', { className: 'warn', role: 'alert' });
+  const form = el('form', { noValidate: true },
+    el('p', { className: 'hint', textContent: '한 줄에 하나씩 “이름, 주소”를 붙여 넣으세요. [업무]처럼 쓴 줄 아래는 그 분류로 들어가고, 이름 앞에 이모지를 붙이면 아이콘이 돼요.' }),
+    label('붙여 넣기', text), label('분류 ([ ] 줄이 없는 주소)', sel), catRow, err,
+    el('button', { type: 'submit', className: 'primary', textContent: '한 번에 등록하기' }),
+    el('p', { className: 'hint', textContent: '이미 있는 주소는 건너뛰고 기존 설정은 그대로 둬요. 등록한 주소는 이 기기에만 저장되고 공개되지 않아요.' }));
+  form.onsubmit = (ev) => {
+    ev.preventDefault();
+    err.textContent = '';
+    const rows = parseLines(text.value);
+    if (!rows.length) { err.textContent = '등록할 주소를 붙여 넣어 주세요.'; text.focus(); return; }
+    if (rows.length > 100) { err.textContent = '한 번에 100줄까지 등록할 수 있어요.'; text.focus(); return; }
+    const taken = new Set(allItems().filter((i) => i.url).map(fullUrl));
+    const bad = [], fresh = [];
+    let dup = 0;
+    for (const r of rows) {
+      if (!r.url) bad.push(r);
+      else if (taken.has(r.url)) dup++;
+      else { taken.add(r.url); fresh.push(r); }
+    }
+    let base = sel.value;
+    if (base === NEW_OPTION && fresh.some((r) => !r.group)) {
+      base = addCat(catName.value);
+      if (!base) { err.textContent = '다른 분류 이름을 넣어 주세요.'; catName.focus(); return; }
+    }
+    if (base === NEW_OPTION) base = FALLBACK;
+    fresh.forEach((r, i) => data.custom.push({
+      id: newId('link:') + i.toString(36), name: r.name || hostName(r.url).slice(0, 40), desc: '',
+      emoji: r.emoji || '🔗', cat: (r.group && addCat(r.group)) || base, url: r.url
+    }));
+    if (fresh.length) { save(); render(); }
+    const done = fresh.length + '개 등록했어요' + (dup ? ' (이미 있는 ' + dup + '개는 건너뜀)' : '');
+    if (bad.length) {                                          // 못 읽은 줄만 남겨 두고 알려 줘요
+      let last = '';
+      text.value = bad.map((r) => {
+        const h = r.group !== last ? '[' + r.group + ']\n' : '';
+        last = r.group;
+        return h + r.line;
+      }).join('\n');
+      err.textContent = done + '. 남은 ' + bad.length + '줄은 주소를 확인해 주세요.';
+      text.focus();
+      return;
+    }
+    closeSheet(() => toast(fresh.length ? done : '모두 이미 등록된 주소예요', null, null, 5000));
+  };
+  showSheet('한 번에 등록', form);
 }
 
 function catsSheet() {
@@ -435,6 +526,7 @@ function menuSheet() {
   showSheet('설정',
     !isStandalone() && deferredPrompt && btn('홈 화면에 앱으로 설치하기', install, 'primary'),
     !isStandalone() && ios && el('p', { className: 'hint', textContent: 'Safari 공유 버튼에서 “홈 화면에 추가”를 누르면 앱처럼 쓸 수 있어요.' }),
+    btn('웹사이트 여러 개 한 번에 등록', () => openSheet('bulk')),
     btn('분류 관리', () => openSheet('cats')),
     btn('앱 서랍 공유하기', () => share('앱 서랍', location.origin + location.pathname)),
     btn('새 앱 지금 찾기', () => discover(true)),
