@@ -64,7 +64,10 @@ let data = clean(read(KEY));
 const cats = () => data.cats || DEFAULT_CATS;
 const catOf = (id) => (id === NEW_CAT ? { id: NEW_CAT, name: NEW_CAT, color: 5 } : cats().find((c) => c.id === id));
 function editCats() { if (!data.cats) data.cats = DEFAULT_CATS.map((c) => ({ ...c })); return data.cats; }
-function save() { if (!write(KEY, data)) toast('이 브라우저에서는 저장할 수 없어요', null, null, 4000); }
+function save() {
+  if (!write(KEY, data)) toast('이 브라우저에서는 저장할 수 없어요', null, null, 4000);
+  else if (typeof syncChanged === 'function') syncChanged();   // sync.js
+}
 
 /* ───────── 앱 목록 만들기 ───────── */
 const ORIGIN_PATH = (id) => '/' + encodeURIComponent(id) + '/';
@@ -338,7 +341,7 @@ function editSheet(item, pre) {
     label('주소', url), label('이름', name), label('분류', sel), catRow, label('아이콘 (이모지)', emoji), picks, label('설명', desc), err,
     el('button', { type: 'submit', className: 'primary', textContent: isNew ? '등록하기' : '저장하기' }),
     !isNew && item.kind !== 'link' && data.edit[item.id] && btn('원래대로 되돌리기', () => { delete data.edit[item.id]; save(); render(); closeSheet(); }),
-    isNew && el('p', { className: 'hint', textContent: '어떤 웹사이트든 등록할 수 있어요. 여기서 등록한 주소는 이 기기에만 저장되고 공개되지 않아요.' }));
+    isNew && el('p', { className: 'hint', textContent: '어떤 웹사이트든 등록할 수 있어요. 주소는 공개되지 않고 이 기기에 저장돼요. 동기화를 켜면 내 Google 계정에도 보관해요.' }));
   form.onsubmit = (e) => {
     e.preventDefault();
     err.textContent = '';
@@ -416,7 +419,7 @@ function bulkSheet() {
     el('p', { className: 'hint', textContent: '한 줄에 하나씩 “이름, 주소”를 붙여 넣으세요. [업무]처럼 쓴 줄 아래는 그 분류로 들어가고, 이름 앞에 이모지를 붙이면 아이콘이 돼요.' }),
     label('붙여 넣기', text), label('분류 ([ ] 줄이 없는 주소)', sel), catRow, err,
     el('button', { type: 'submit', className: 'primary', textContent: '한 번에 등록하기' }),
-    el('p', { className: 'hint', textContent: '이미 있는 주소는 건너뛰고 기존 설정은 그대로 둬요. 등록한 주소는 이 기기에만 저장되고 공개되지 않아요.' }));
+    el('p', { className: 'hint', textContent: '이미 있는 주소는 건너뛰고 기존 설정은 그대로 둬요. 등록한 주소는 공개되지 않아요.' }));
   form.onsubmit = (ev) => {
     ev.preventDefault();
     err.textContent = '';
@@ -526,12 +529,14 @@ function menuSheet() {
   showSheet('설정',
     !isStandalone() && deferredPrompt && btn('홈 화면에 앱으로 설치하기', install, 'primary'),
     !isStandalone() && ios && el('p', { className: 'hint', textContent: 'Safari 공유 버튼에서 “홈 화면에 추가”를 누르면 앱처럼 쓸 수 있어요.' }),
+    ...(typeof syncSection === 'function' ? syncSection() : []),
+    el('h3', { textContent: '앱 목록' }),
     btn('웹사이트 여러 개 한 번에 등록', () => openSheet('bulk')),
     btn('분류 관리', () => openSheet('cats')),
     btn('앱 서랍 공유하기', () => share('앱 서랍', location.origin + location.pathname)),
     btn('새 앱 지금 찾기', () => discover(true)),
     el('h3', { textContent: '백업' }),
-    el('p', { className: 'hint', textContent: '즐겨찾기·분류·등록한 웹사이트는 이 기기에만 있어요. 휴대폰과 PC를 맞추려면 파일로 저장해서 불러오세요.' }),
+    el('p', { className: 'hint', textContent: '즐겨찾기·분류·등록한 웹사이트를 파일로 보관하거나 옮길 수 있어요. 불러오면 지금 내용이 파일 내용으로 바뀌어요.' }),
     btn('백업 파일 저장', backup),
     el('label', { className: 'btn' }, '백업 파일 불러오기', file),
     hidden.length > 0 && el('h3', { textContent: '숨긴 앱' }),
@@ -556,7 +561,7 @@ function restore(file) {
   file.text().then((t) => {
     const j = JSON.parse(t);
     if (!isObj(j) || j.app !== 'app-drawer') return fail();
-    if (!confirm('지금 설정을 백업 파일 내용으로 바꿀까요?')) return;
+    if (!confirm('지금 설정을 백업 파일 내용으로 바꿀까요?' + (read('hub.sync') === true ? ' 동기화 중이라 다른 기기에도 반영돼요.' : ''))) return;
     data = clean(j); save(); render(); closeSheet(() => toast('불러왔어요'));
   }).catch(fail);
 }

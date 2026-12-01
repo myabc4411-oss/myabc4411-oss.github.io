@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self' https://api.github.com; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://www.gstatic.com/firebasejs/ https://apis.google.com; style-src 'self'; img-src 'self' data:; connect-src 'self' https://api.github.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firestore.googleapis.com https://www.googleapis.com; frame-src https://my-memo-f7bfd.firebaseapp.com https://apis.google.com; base-uri 'none'; form-action 'none'">
 <meta name="robots" content="noindex">
 <title>앱 서랍</title>
 <meta name="description" content="내가 만든 웹앱을 한곳에서 바로 여는 모음집">
@@ -54,5 +54,6 @@
 
 <script src="apps.js"></script>
 <script src="app.js"></script>
+<script src="sync.js"></script>
 </body>
 </html>
