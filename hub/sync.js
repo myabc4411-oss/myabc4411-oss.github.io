@@ -1,7 +1,7 @@
 'use strict';
 /* ───────── PC·휴대폰 동기화 (선택 기능, app.js 다음에 읽혀요) ─────────
  * Google 로그인 + Firestore 의 users/{내 uid}/hub/state 문서 하나. 보안 규칙상 본인만 읽고 쓸 수 있어요.
- * 맞추는 것   : 등록한 웹사이트 · 고친 내용 · 분류 · 즐겨찾기 · 숨긴 앱
+ * 맞추는 것   : 등록한 웹사이트 · 고친 내용 · 분류 · 앱 순서 · 즐겨찾기 · 숨긴 앱
  * 기기에 두는 것: 최근에 연 앱 · 접어 둔 목록 · 보기 방식
  * 동기화를 켠 적이 없으면 설정을 열기 전까지 외부 코드를 불러오지 않아요.
  */
@@ -17,8 +17,8 @@ const ON_KEY = 'hub.sync', BASE_KEY = 'hub.sync.base';
 /* ───────── 합치기: 마지막으로 맞춘 값(base)과 비교해서 양쪽의 변경을 모두 살려요 ───────── */
 const canon = (v) => JSON.stringify(v, (k, x) => (isObj(x) ? Object.fromEntries(Object.keys(x).sort().map((n) => [n, x[n]])) : x));
 const same = (a, b) => canon(a) === canon(b);
-const syncPart = (d) => ({ custom: d.custom, edit: d.edit, cats: d.cats, fav: d.fav, hidden: d.hidden });
-const EMPTY = () => ({ custom: [], edit: {}, cats: null, fav: [], hidden: [] });
+const syncPart = (d) => ({ custom: d.custom, edit: d.edit, cats: d.cats, fav: d.fav, hidden: d.hidden, order: d.order });
+const EMPTY = () => ({ custom: [], edit: {}, cats: null, fav: [], hidden: [], order: [] });
 
 /* 한 항목의 세 값 중 남길 것. 한쪽만 바꿨으면 그쪽, 지움과 수정이 겹치면 수정을 살려요 */
 function pick(b, l, r, preferRemote) {
@@ -29,6 +29,7 @@ function pick(b, l, r, preferRemote) {
   if (r === undefined) return l;
   return preferRemote ? r : l;
 }
+const wrapId = (id) => ({ id });
 const byId = (list) => new Map(list.map((x) => [x.id, x]));
 /* 순서가 있는 목록(분류·등록한 웹사이트) */
 function mergeList(b, l, r, preferRemote, tail) {
@@ -89,7 +90,8 @@ function merge(base, local, remote, preferRemote) {
   const merged = clean({
     custom, edit, cats: same(list, DEFAULT_CATS) ? null : list,
     fav: toIds(mergeSet(b.fav, local.fav, remote.fav, preferRemote)),
-    hidden: toIds(mergeSet(b.hidden, local.hidden, remote.hidden, preferRemote))
+    hidden: toIds(mergeSet(b.hidden, local.hidden, remote.hidden, preferRemote)),
+    order: toIds(mergeList(b.order.map(wrapId), local.order.map(wrapId), remote.order.map(wrapId), preferRemote).map((x) => x.id))
   });
   return { data: syncPart(merged), ids: idMap };
 }

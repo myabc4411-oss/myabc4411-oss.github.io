@@ -53,6 +53,11 @@ ul{list-style:none;display:grid;gap:8px;grid-template-columns:repeat(auto-fill,m
 .card{display:flex;align-items:stretch;background:var(--card);border:1px solid var(--line);border-radius:16px;min-width:0;-webkit-user-select:none;user-select:none}
 .card .open{-webkit-touch-callout:none}
 .card.lifted{opacity:.4}
+.card[data-ins=before]{box-shadow:0 -5px 0 var(--accent)}
+.card[data-ins=after]{box-shadow:0 5px 0 var(--accent)}
+.card[data-ins][data-axis=x]{box-shadow:none}
+.card[data-ins=before][data-axis=x]{box-shadow:-5px 0 0 var(--accent)}
+.card[data-ins=after][data-axis=x]{box-shadow:5px 0 0 var(--accent)}
 .open{flex:1;min-width:0;display:flex;align-items:center;gap:12px;padding:11px;color:inherit;text-decoration:none;text-align:left;background:none;border:0;border-radius:16px}
 .card:active{transform:scale(.99)}
 .ico{flex:0 0 48px;width:48px;height:48px;border-radius:13px;display:grid;place-items:center;font-size:25px;line-height:1;overflow:hidden;background:var(--c,#DDE3F5)}

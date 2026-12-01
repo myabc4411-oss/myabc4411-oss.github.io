@@ -58,7 +58,7 @@ function clean(d) {
     .filter((c) => c.id.startsWith('link:') && c.name && c.url);
   const edit = {};
   if (isObj(d.edit)) for (const [k, v] of Object.entries(d.edit)) if (isObj(v) && k !== '__proto__') edit[k] = fields(v);
-  return { fav: ids(d.fav), hidden: ids(d.hidden), recent: ids(d.recent).slice(0, 4), custom, edit, cats: cleanCats(d.cats), folded: ids(d.folded), view: d.view === 'grid' ? 'grid' : 'list' };
+  return { fav: ids(d.fav), hidden: ids(d.hidden), recent: ids(d.recent).slice(0, 4), custom, edit, cats: cleanCats(d.cats), order: ids(d.order).slice(0, 800), folded: ids(d.folded), view: d.view === 'grid' ? 'grid' : 'list' };
 }
 let data = clean(read(KEY));
 const cats = () => data.cats || DEFAULT_CATS;
@@ -85,7 +85,9 @@ function allItems() {
     .map((r) => ({ id: r.name, kind: 'found', name: r.name, desc: str(r.desc, 80) || '새로 찾은 앱', emoji: '✨', cat: '새 앱', url: ORIGIN_PATH(r.name), img: '' }));
   const mine = data.custom.map((c) => ({ ...c, kind: 'link', img: '' }));
   return [...base, ...found, ...mine].map((it) => (it.kind === 'link' ? { ...it } : { ...it, ...(data.edit[it.id] || {}) }))
-    .map((it) => ({ ...it, cat: catOf(it.cat) ? it.cat : FALLBACK }));   // 없어진 분류의 앱은 '기타'로
+    .map((it) => ({ ...it, cat: catOf(it.cat) ? it.cat : FALLBACK }))   // 없어진 분류의 앱은 '기타'로
+    .map((it, i) => ({ it, i, k: data.order.indexOf(it.id) }))           // 직접 정한 순서가 먼저, 나머지는 원래 순서
+    .sort((a, b) => (a.k < 0 ? 1e9 : a.k) - (b.k < 0 ? 1e9 : b.k) || a.i - b.i).map((x) => x.it);
 }
 const visible = () => allItems().filter((i) => !data.hidden.includes(i.id));
 const fullUrl = (item) => new URL(item.url, location.origin).href;
@@ -191,7 +193,9 @@ function render() {
     for (const c of allCats) { const g = match.filter((i) => i.cat === c.id); if (g.length) out.push(section('cat:' + c.id, c.name, g, c.color, true)); }
   } else if (match.length) {
     const c = catOf(cat);
-    out.push(section('result', words.length ? '검색 결과' : c.name, match, words.length ? undefined : c.color, false));
+    const box = section('result', words.length ? '검색 결과' : c.name, match, words.length ? undefined : c.color, false);
+    if (!words.length && cats().some((x) => x.id === cat)) box.dataset.drop = cat;     // 분류 하나만 볼 때도 끌어 놓을 수 있어요
+    out.push(box);
   }
   if (!out.length) {
     out.push(el('p', { className: 'empty', textContent: words.length ? '찾는 앱이 없어요.' : '이 분류는 아직 비어 있어요.' }));
@@ -304,6 +308,7 @@ function itemSheet(item) {
 function moveTo(item, catId) {
   if (item.kind === 'link') data.custom = data.custom.map((c) => (c.id === item.id ? { ...c, cat: catId } : c));
   else data.edit[item.id] = { ...(data.edit[item.id] || {}), cat: catId };
+  data.order = data.order.filter((x) => x !== item.id);   // 옮긴 앱은 새 분류의 맨 끝으로
   save(); render();
 }
 function addCat(name) {

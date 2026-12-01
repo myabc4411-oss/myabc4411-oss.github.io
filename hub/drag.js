@@ -1,6 +1,7 @@
 'use strict';
 /* ───────── 끌어서 옮기기 (app.js 다음에 읽혀요) ─────────
- * 1) 목록의 앱 → 다른 분류  : 마우스는 바로 끌기, 터치는 길게 누른 뒤 끌기
+ * 1) 목록의 앱 → 다른 분류, 또는 같은 분류 안의 다른 앱 앞·뒤(순서)
+ *                              : 마우스는 바로 끌기, 터치는 길게 누른 뒤 끌기
  * 2) 분류 관리의 ≡ → 순서    : 바로 끌기
  * ⋮ → 분류 옮기기, ↑↓ 버튼은 그대로 쓸 수 있어요.
  */
@@ -89,16 +90,29 @@ function liftApp() {
   d.raf = requestAnimationFrame(frame);
 }
 function placeGhost(d) { d.ghost.style.left = d.x + 'px'; d.ghost.style.top = d.y + 'px'; }
-function markOver(d, target) {
-  const id = target ? target.dataset.drop : null;
+/* target: 놓을 분류 칸·영역, ref: 그 앞/뒤에 놓을 앱 카드 */
+function markOver(d, target, ref, after, axis) {
   if (d.overEl && d.overEl !== target) d.overEl.classList.remove('over');
-  d.overEl = target; d.over = id;
-  if (target) target.classList.add('over');
+  if (d.refEl && d.refEl !== ref) { delete d.refEl.dataset.ins; delete d.refEl.dataset.axis; }
+  d.overEl = target; d.refEl = ref;
+  d.over = target ? target.dataset.drop : null;
+  d.ref = ref ? ref.dataset.id : null; d.after = !!after;
+  if (target && target.dataset.drop !== d.item.cat) target.classList.add('over');
+  if (ref) { ref.dataset.ins = after ? 'after' : 'before'; ref.dataset.axis = axis; }
 }
 function aim(d) {
   const hit = d.moved ? document.elementFromPoint(d.x, d.y) : null;
   const target = hit && hit.closest('[data-drop]');
-  markOver(d, target && target.dataset.drop !== d.item.cat ? target : null);
+  const li = target && target.tagName === 'SECTION' && hit.closest('li.card');
+  const ref = li && li.dataset.id !== d.id ? li : null;
+  if (!ref && (!target || target.dataset.drop === d.item.cat)) { markOver(d, null); return; }
+  let after = false, axis = 'y';
+  if (ref) {
+    const r = ref.getBoundingClientRect();
+    axis = [...ref.parentNode.children].some((s) => s !== ref && Math.abs(s.getBoundingClientRect().top - r.top) < 4) ? 'x' : 'y';
+    after = axis === 'x' ? d.x > r.left + r.width / 2 : d.y > r.top + r.height / 2;
+  }
+  markOver(d, target, ref, after, axis);
 }
 function moveApp(x, y) {
   const d = drag;
@@ -128,28 +142,43 @@ function scrollApp(d) {
   if (window.scrollY !== before) aim(d);
 }
 function dropApp() {
-  const d = drag, target = d.over, id = d.item.id;
+  const d = drag, target = d.over, ref = d.ref, after = d.after, id = d.item.id;
   cancelDrag(true); quiet();
   if (!target) return;
   const item = allItems().find((i) => i.id === id), to = cats().find((c) => c.id === target);
-  if (!item || !to || item.cat === to.id) return;    // 그사이 동기화로 없어졌을 수 있어요
-  const undo = rememberCat(item);
-  moveTo(item, to.id);
-  toast('‘' + to.name + '’(으)로 옮겼어요', '되돌리기', undo, 5000);
+  if (!item || !to || ref === id) return;    // 그사이 동기화로 없어졌을 수 있어요
+  const undo = rememberState(item), before = JSON.stringify(data);
+  const moved = item.cat !== to.id;
+  if (moved) moveTo(item, to.id);
+  if (ref) place(id, ref, after, to.id);
+  if (JSON.stringify(data) === before) return;    // 제자리에 놓은 경우
+  toast(moved ? '‘' + to.name + '’(으)로 옮겼어요' : '순서를 바꿨어요', '되돌리기', undo, 5000);
 }
-/* 옮기기 전의 분류를 기억해 두었다가 되돌려요 */
-function rememberCat(item) {
-  const id = item.id;
+/* 분류 안에서 ref 앱의 앞/뒤로 */
+function place(id, ref, after, catId) {
+  const ids = visible().filter((i) => i.cat === catId && i.id !== id).map((i) => i.id);
+  const at = ids.indexOf(ref);
+  if (at < 0) return;
+  ids.splice(after ? at + 1 : at, 0, id);
+  const prev = visible().filter((i) => i.cat === catId).map((i) => i.id);
+  if (JSON.stringify(prev) === JSON.stringify(ids)) return;
+  data.order = [...data.order.filter((x) => !ids.includes(x)), ...ids];
+  save(); render();
+}
+/* 옮기기 전의 분류·순서를 기억해 두었다가 되돌려요 */
+function rememberState(item) {
+  const id = item.id, order = data.order.slice();
+  const restoreOrder = () => { data.order = order; };
   if (item.kind === 'link') {
     const prev = (data.custom.find((c) => c.id === id) || {}).cat;
-    return () => { data.custom = data.custom.map((c) => (c.id === id ? { ...c, cat: prev } : c)); save(); render(); };
+    return () => { data.custom = data.custom.map((c) => (c.id === id ? { ...c, cat: prev } : c)); restoreOrder(); save(); render(); };
   }
   const prev = (data.edit[id] || {}).cat;
   return () => {
     const next = { ...(data.edit[id] || {}) };
     if (prev === undefined) delete next.cat; else next.cat = prev;
     if (Object.keys(next).length) data.edit[id] = next; else delete data.edit[id];
-    save(); render();
+    restoreOrder(); save(); render();
   };
 }
 
