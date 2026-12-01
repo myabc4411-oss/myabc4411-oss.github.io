@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self' https://api.github.com; base-uri 'none'; form-action 'none'">
+<meta name="robots" content="noindex">
+<title>앱 서랍</title>
+<meta name="description" content="내가 만든 웹앱을 한곳에서 바로 여는 모음집">
+<meta name="theme-color" content="#EEF1F8" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#101524" media="(prefers-color-scheme: dark)">
+<meta name="color-scheme" content="light dark">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="앱 서랍">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta property="og:title" content="앱 서랍">
+<meta property="og:description" content="내가 만든 웹앱 모음">
+<meta property="og:type" content="website">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top">
+  <div class="titlebar">
+    <h1>앱 서랍 <small id="count"></small></h1>
+    <button type="button" id="viewBtn" class="icon"></button>
+    <button type="button" id="menuBtn" class="icon" aria-label="설정">⚙️</button>
+  </div>
+  <input type="search" id="q" placeholder="앱 이름이나 설명 검색" aria-label="앱 검색" autocomplete="off" enterkeyhint="search">
+  <nav id="chips" aria-label="분류"></nav>
+</header>
+
+<main>
+  <noscript><p>이 앱은 JavaScript가 필요해요.</p></noscript>
+  <div id="list"></div>
+</main>
+
+<div class="bar">
+  <button type="button" id="catBtn">분류 관리</button>
+  <button type="button" id="addBtn" class="primary">＋ 웹사이트 등록</button>
+</div>
+
+<div id="backdrop" hidden>
+  <div id="sheet" role="dialog" aria-modal="true" aria-labelledby="sheetTitle" tabindex="-1">
+    <div class="sheethead"><h2 id="sheetTitle"></h2><button type="button" id="closeBtn" class="icon" aria-label="닫기">✕</button></div>
+    <div id="sheetBody"></div>
+  </div>
+</div>
+
+<div class="toast" id="toast" role="status" hidden><span id="toastText"></span><button type="button" id="toastBtn" hidden></button></div>
+
+<script src="apps.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
