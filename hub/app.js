@@ -133,7 +133,10 @@ function card(item) {
   star.setAttribute('aria-label', item.name + ' 즐겨찾기');
   const more = btn('⋮', () => openSheet('item', item.id), 'more');
   more.setAttribute('aria-label', item.name + ' 더보기');
-  return el('li', { className: 'card' }, open, el('span', { className: 'tools' }, star, more));
+  open.draggable = false;
+  const li = el('li', { className: 'card' }, open, el('span', { className: 'tools' }, star, more));
+  li.dataset.id = item.id;
+  return li;
 }
 
 function section(key, title, items, color, foldable) {
@@ -151,10 +154,13 @@ function section(key, title, items, color, foldable) {
     } }, ...parts, el('em', { textContent: closed ? '▸' : '▾' }));
     head.dataset.key = key; head.setAttribute('aria-expanded', String(!closed));
   } else head = el('span', { className: 'fold' }, ...parts);
-  return el('section', {}, el('h2', {}, head), closed ? null : el('ul', {}, ...items.map(card)));
+  const box = el('section', {}, el('h2', {}, head), closed ? null : el('ul', {}, ...items.map(card)));
+  if (key.startsWith('cat:') && key !== 'cat:' + NEW_CAT) box.dataset.drop = key.slice(4);   // 끌어다 놓을 수 있는 분류
+  return box;
 }
 
 function render() {
+  if (typeof dragHoldsRender === 'function' && dragHoldsRender()) return;   // drag.js
   const items = visible();
   const allCats = [...cats(), catOf(NEW_CAT)];
   const used = allCats.filter((c) => c.id.startsWith('c:') || items.some((i) => i.cat === c.id));
@@ -474,7 +480,12 @@ function catsSheet() {
       d, el('span', { textContent: c.name }), el('small', { textContent: items.filter((x) => x.cat === c.id).length + '개 ✎' }));
     const up = btn('↑', () => move(i, -1), 'move'); up.disabled = i === 0; up.setAttribute('aria-label', c.name + ' 위로');
     const down = btn('↓', () => move(i, 1), 'move'); down.disabled = i === list.length - 1; down.setAttribute('aria-label', c.name + ' 아래로');
-    return el('div', { className: 'catrow' }, open, up, down);
+    const grip = el('span', { className: 'grip', textContent: '≡', title: '끌어서 순서 바꾸기' });
+    grip.setAttribute('aria-hidden', 'true');   // 화면 낭독기·키보드는 ↑↓ 버튼을 써요
+    const row = el('div', { className: 'catrow' }, grip, open, up, down);
+    row.dataset.id = c.id;
+    if (typeof sortable === 'function') sortable(grip, row);   // drag.js
+    return row;
   });
   const name = input('', { maxLength: 20, placeholder: '새 분류 이름', ariaLabel: '새 분류 이름' });
   const err = el('p', { className: 'warn', role: 'alert' });
@@ -488,7 +499,7 @@ function catsSheet() {
     save(); render(); catsSheet(); toast('분류를 만들었어요');
   };
   showSheet('분류 관리', form, ...rows,
-    el('p', { className: 'hint', textContent: '이름을 누르면 이름·색을 바꾸거나 지울 수 있어요. 앱을 옮길 때는 앱 오른쪽의 ⋮ 를 누르세요.' }));
+    el('p', { className: 'hint', textContent: '≡ 를 끌면 순서가 바뀌고, 이름을 누르면 이름·색을 바꾸거나 지울 수 있어요. 앱은 목록에서 끌어(휴대폰은 길게 눌러) 다른 분류에 놓으세요.' }));
 }
 
 function catSheet(id) {
