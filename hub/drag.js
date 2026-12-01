@@ -77,7 +77,7 @@ function liftApp() {
     return chip;
   });
   /* 분류 칸은 손가락·마우스의 반대쪽에 띄워요 (집자마자 놓이지 않게) */
-  d.tray = el('div', { className: 'dragtray' + (d.y > innerHeight / 2 ? ' top' : '') },
+  d.tray = el('div', { className: 'dragtray' + (d.y > innerHeight / 2 ? ' above' : '') },
     el('p', { textContent: '‘' + item.name + '’ 옮길 분류 위에 놓으세요' }),
     el('div', { className: 'picks' }, ...targets));
   d.ghost = el('div', { className: 'ghost' }, iconFor(item), el('b', { textContent: item.name }));
@@ -116,7 +116,7 @@ function scrollApp(d) {
     if (d.tray.scrollTop !== before) aim(d);
     return;
   }
-  const onTop = d.tray.classList.contains('top');
+  const onTop = d.tray.classList.contains('above');
   const top = onTop ? tray.bottom : document.querySelector('.top').getBoundingClientRect().bottom;
   const bottom = onTop ? document.querySelector('.bar').getBoundingClientRect().top : tray.top;
   const step = nudge(d.y, top, bottom);

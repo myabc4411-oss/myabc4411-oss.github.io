@@ -80,7 +80,7 @@ section.over{outline:3px dashed var(--accent);outline-offset:3px;border-radius:1
 .ghost .ico{flex:0 0 36px;width:36px;height:36px;border-radius:10px;font-size:19px}
 .ghost b{min-width:0;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .dragtray{position:fixed;left:0;right:0;bottom:0;z-index:40;max-height:45vh;max-height:45dvh;overflow-y:auto;background:var(--bg);border-top:3px solid var(--accent);padding:10px 12px calc(14px + env(safe-area-inset-bottom));box-shadow:0 0 28px rgba(0,0,0,.3)}
-.dragtray.top{bottom:auto;top:0;border-top:0;border-bottom:3px solid var(--accent);padding:calc(10px + env(safe-area-inset-top)) 12px 14px}
+.dragtray.above{bottom:auto;top:0;border-top:0;border-bottom:3px solid var(--accent);padding:calc(10px + env(safe-area-inset-top)) 12px 14px}
 .dragtray p{font-size:13px;color:var(--dim);text-align:center;margin-bottom:8px}
 .dragtray .picks{justify-content:center;max-width:720px;margin:0 auto}
 .drop{display:flex;align-items:center;min-height:46px;font-weight:700;background:var(--card);border:1px solid var(--line)}
