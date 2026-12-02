@@ -61,6 +61,7 @@ const nudge = (y, top, bottom) => (y < top + EDGE ? -SPEED : (y > bottom - EDGE 
 /* ───────── 1) 앱을 다른 분류로 ───────── */
 function startApp(li, x, y, touch) {
   cancelDrag();
+  if (selecting) return;                              // 고르는 중에는 끌지 않아요
   drag = { type: 'app', li, id: li.dataset.id, sx: x, sy: y, x, y, touch, active: false };
   if (touch) drag.timer = setTimeout(liftApp, HOLD_MS);
 }

@@ -108,5 +108,22 @@ form .warn:empty{display:none}
 .toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(86px + env(safe-area-inset-bottom));background:var(--ink);color:var(--bg);padding:8px 16px;border-radius:20px;font-size:13.5px;z-index:30;display:flex;gap:10px;align-items:center;max-width:calc(100% - 24px);width:max-content}
 .toast button{min-height:34px;padding:4px 12px;background:var(--accent);color:var(--accent-ink);border:0}
 .doc{max-width:640px;margin:0 auto;padding:24px 18px}.doc h1{margin:0 0 12px}.doc h2{font-size:16px;margin:18px 0 6px}.doc a{color:var(--accent)}
+#selBtn[aria-pressed="true"]{color:var(--accent);background:var(--card);border-radius:12px}
+.selbar{position:fixed;left:0;right:0;bottom:0;z-index:10;display:grid;gap:6px;background:var(--veil);border-top:1px solid var(--line);padding:8px calc(12px + env(safe-area-inset-right)) calc(10px + env(safe-area-inset-bottom)) calc(12px + env(safe-area-inset-left))}
+#selCount{text-align:center;font-weight:700;font-size:14px}
+.selbtns{display:flex;gap:6px;max-width:720px;width:100%;margin:0 auto}
+.selbtns button{flex:1 1 0;min-width:0;min-height:44px;padding:8px 2px;font-size:13.5px}
+.selbtns button.primary{flex:1.2 1 0}
+body.selecting main{padding-bottom:calc(130px + env(safe-area-inset-bottom))}
+body.selecting .tools{display:none}
+.card.sel{cursor:pointer}
+.card.sel .open::after{content:'';flex:0 0 26px;width:26px;height:26px;margin-left:auto;border:2px solid var(--dim);border-radius:50%;display:grid;place-items:center;font-size:16px;line-height:1}
+.card.picked{border-color:var(--accent);box-shadow:inset 0 0 0 2px var(--accent)}
+.card.picked .open::after{content:'✓';background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+#list.grid .card.sel .open::after{position:absolute;top:0;right:4px;margin:0}
+#list.grid .card.picked{box-shadow:none;background:var(--card);outline:2px solid var(--accent);border-radius:16px}
+.checkrow{display:grid;grid-template-columns:1fr auto auto;gap:6px;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:8px}
+.checkrow .text{padding-left:4px}
+.checkrow button{min-height:40px;padding:6px 10px;font-size:13px}
 [hidden]{display:none!important}
 @media (prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}.card:active{transform:none}}

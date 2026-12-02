@@ -8,7 +8,7 @@ const BUILD = '__BUILD__';
 const CACHE = 'hub-' + BUILD;
 const ICONS = 'hub-icons';
 const CORE = [
-  './', './index.html', './style.css', './apps.js', './app.js', './drag.js', './sync.js',
+  './', './index.html', './style.css', './apps.js', './app.js', './drag.js', './select.js', './check.js', './sync.js',
   './manifest.webmanifest', './privacy.html',
   './icons/icon-192.png', './icons/icon-512.png', './icons/favicon-32.png', './icons/apple-touch-icon.png'
 ];

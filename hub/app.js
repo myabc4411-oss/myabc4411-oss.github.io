@@ -104,6 +104,8 @@ function toast(msg, label, fn, ms) {
 
 /* ───────── 화면 ───────── */
 let q = '', cat = ALL;
+let selecting = false;            // 여러 개 고르는 중 (select.js)
+const picked = new Set();
 
 function iconFor(item) {
   const box = el('span', { className: 'ico' }, item.emoji);
@@ -118,7 +120,7 @@ function iconFor(item) {
 }
 
 function card(item) {
-  const note = !item.url ? '주소를 넣어 주세요' : (dead[item.id] && item.url === ORIGIN_PATH(item.id) ? '지금은 열리지 않아요' : '');
+  const note = !item.url ? '주소를 넣어 주세요' : (dead[item.id] && item.url === ORIGIN_PATH(item.id) ? '지금은 열리지 않아요' : (typeof linkNote === 'function' ? linkNote(item) : ''));
   const text = el('span', { className: 'text' },
     el('b', { textContent: item.name }),
     el('span', { textContent: note || item.desc, className: note ? 'warn' : '' }));
@@ -136,7 +138,11 @@ function card(item) {
   const more = btn('⋮', () => openSheet('item', item.id), 'more');
   more.setAttribute('aria-label', item.name + ' 더보기');
   open.draggable = false;
-  const li = el('li', { className: 'card' }, open, el('span', { className: 'tools' }, star, more));
+  if (selecting) {                                    // 고르는 중에는 눌러도 열리지 않고 선택만 바뀌어요
+    open.onclick = (e) => { e.preventDefault(); togglePick(item.id); };
+    open.setAttribute('role', 'checkbox'); open.setAttribute('aria-checked', String(picked.has(item.id)));
+  }
+  const li = el('li', { className: 'card' + (selecting ? ' sel' : '') + (selecting && picked.has(item.id) ? ' picked' : '') }, open, el('span', { className: 'tools' }, star, more));
   li.dataset.id = item.id;
   return li;
 }
@@ -202,6 +208,7 @@ function render() {
     if (!words.length) out.push(btn('＋ 이 분류에 웹사이트 추가', () => openSheet('edit'), 'primary wide'));
   }
   $('list').replaceChildren(...out);
+  if (typeof selRefresh === 'function') selRefresh();   // select.js
 }
 
 function remember(id) { data.recent = [id, ...data.recent.filter((x) => x !== id)].slice(0, 4); save(); }
@@ -217,14 +224,14 @@ const isEmpty = (s) => !s.q && (!s.cat || s.cat === ALL);
 
 function setFilter(nq, ncat) {
   q = nq; cat = ncat;
-  const s = { v: 'filter', q, cat };
+  const s = { v: 'filter', q, cat, sel: selecting };
   if (state().v === 'filter') history.replaceState(s, '');
   else if (!isEmpty(s)) history.pushState(s, '');
   render(); track();
 }
 /* deeper: 지금 창 위에 한 단계 더 열기 (뒤로가기 하면 이전 창) */
 function openSheet(name, id, extra, deeper) {
-  const s = { v: 'sheet', name, id, q, cat, ...(extra || {}) };
+  const s = { v: 'sheet', name, id, q, cat, sel: selecting, ...(extra || {}) };
   if (state().v === 'sheet' && !deeper) history.replaceState(s, ''); else history.pushState(s, '');
   renderSheet(s);
 }
@@ -235,6 +242,8 @@ function closeSheet(then) {
 let lastView = state().v, lastEmpty = true, opener = null;
 window.addEventListener('popstate', () => {
   const s = state();
+  if (s.v === 'select' && !selecting) { history.back(); return; }      // 이미 끝난 선택 단계는 건너뛰어요
+  if (selecting && !s.sel) { selecting = false; picked.clear(); }       // 뒤로가기 = 선택 끝내기
   /* 이미 비어 있는 검색 단계는 화면 변화가 없으므로 한 번에 건너뛰어요 */
   const skip = s.v === 'home' && lastView === 'filter' && lastEmpty;
   q = s.q || ''; cat = s.cat || ALL; $('q').value = q;
@@ -266,6 +275,8 @@ function renderSheet(s) {
   if (s.name === 'menu') return menuSheet();
   if (s.name === 'edit' && (!s.id || item)) return editSheet(item, s.pre);
   if (s.name === 'bulk') return bulkSheet();
+  if (s.name === 'selmove' && typeof selMoveSheet === 'function') return selMoveSheet();
+  if (s.name === 'check' && typeof checkSheet === 'function') return checkSheet();
   if (s.name === 'cats') return catsSheet();
   if (s.name === 'cat' && cats().some((c) => c.id === s.id)) return catSheet(s.id);
   if (s.name === 'item' && item) return itemSheet(item);
@@ -551,6 +562,7 @@ function menuSheet() {
     btn('분류 관리', () => openSheet('cats')),
     btn('앱 서랍 공유하기', () => share('앱 서랍', location.origin + location.pathname)),
     btn('새 앱 지금 찾기', () => discover(true)),
+    typeof checkSheet === 'function' && btn('링크 상태 점검', () => openSheet('check')),
     el('h3', { textContent: '백업' }),
     el('p', { className: 'hint', textContent: '즐겨찾기·분류·등록한 웹사이트를 파일로 보관하거나 옮길 수 있어요. 불러오면 지금 내용이 파일 내용으로 바뀌어요.' }),
     btn('백업 파일 저장', backup),
@@ -657,6 +669,7 @@ $('q').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('q').blur()
 $('addBtn').onclick = () => openSheet('edit');
 $('catBtn').onclick = () => openSheet('cats');
 $('menuBtn').onclick = () => openSheet('menu');
+$('selBtn').onclick = () => (selecting ? exitSelect() : enterSelect());   // select.js
 $('viewBtn').onclick = () => { data.view = data.view === 'grid' ? 'list' : 'grid'; save(); render(); };
 $('closeBtn').onclick = () => closeSheet();
 $('backdrop').addEventListener('click', (e) => { if (e.target === $('backdrop')) closeSheet(); });
@@ -679,7 +692,7 @@ const shared = sharedSite();
 if (shared) history.replaceState({ v: 'home' }, '', location.pathname);   // 주소창에 남기지 않아요
 (() => {
   const s = state();
-  if (s.v === 'sheet') { history.back(); return; }           // 새로고침하면 열린 창은 닫아요
+  if (s.v === 'sheet' || s.v === 'select') { history.back(); return; }   // 새로고침하면 열린 창·선택은 닫아요
   q = s.q || ''; cat = s.cat || ALL; $('q').value = q;
 })();
 render(); track();
